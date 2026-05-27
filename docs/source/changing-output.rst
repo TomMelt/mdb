@@ -128,11 +128,11 @@ Run it with::
 
 .. code-block:: console
 
-      0: process 45004
+     0: process 45004
    0-1: cmdline = '/home/melt/sync/cambridge/projects/side/mdb/examples/simple-mpi.exe'
    0-1: cwd = '/home/melt/sync/cambridge/projects/side/mdb'
    0-1: exe = '/home/melt/sync/cambridge/projects/side/mdb/examples/simple-mpi.exe'
-      1: process 45005
+     1: process 45005
 
 Notice how the three identical lines (``cmdline``, ``cwd``, ``exe``) are merged under a single
 ``0-1:`` prefix. The ``process`` line differs between ranks (different PIDs) so it is shown
