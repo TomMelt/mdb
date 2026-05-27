@@ -56,7 +56,7 @@ class mdbShell(cmd.Cmd):
         self.exchange_select = parse_ranks(self.exchange_select_str)
         self.select_str = self.exchange_select_str
         self.select = self.exchange_select
-        self.output_mode = "reduce"  # 'pretty' or 'reduce'
+        self.output_mode = "separate"  # 'separate' or 'combined'
         backend_name = shell_opts["backend_name"].lower()
         if backend_name in backends:
             self.backend = backends[backend_name]()
@@ -216,7 +216,7 @@ class mdbShell(cmd.Cmd):
 
         if command_response.msg_type == "exchange_command_response":
             response = sort_debug_response(command_response.data["results"])
-            if self.output_mode == "reduce":
+            if self.output_mode == "combined":
                 reduce_response(response)
             else:
                 pretty_print_response(response)
@@ -261,10 +261,13 @@ class mdbShell(cmd.Cmd):
         Set mdb options.
 
         Example:
-        Switch output format between pretty-printed and reduced (deduplicated) mode:
+        Switch output format between separate and combined mode:
 
-            (mdb) set output pretty
-            (mdb) set output reduce
+            (mdb) set output combined
+            (mdb) set output separate
+
+        - separate shows all output for each rank separate by ***'s
+        - combined reduces common output across the ranks
 
         Show current settings:
 
@@ -276,15 +279,15 @@ class mdbShell(cmd.Cmd):
 
         parts = line.split()
         if len(parts) < 2:
-            print("Usage: set output [pretty|reduce]")
+            print("Usage: set output [separate|combined]")
             return
 
         if parts[0].lower() == "output":
             mode = parts[1].lower()
-            if mode in ("pretty", "reduce"):
+            if mode in ("separate", "combined"):
                 self.output_mode = mode
             else:
-                print(f"Error: unknown output mode '{mode}'. Use 'pretty' or 'reduce'.")
+                print(f"Error: unknown output mode '{mode}'. Use 'separate' or 'combined'.")
         else:
             print(f"Error: unknown option '{parts[0]}'. Use 'output'.")
 
