@@ -19,6 +19,7 @@ serial debugger backends e.g.,  `gdb <https://sourceware.org/gdb>`_ and `lldb
 
    Installation <installation>
    Quick Start <quick-start>
+   Changing the Output Mode <changing-output>
    Debugging AMD GPU Kernels <gpu-amd>
 
 .. toctree::
