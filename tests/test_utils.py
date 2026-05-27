@@ -1,6 +1,8 @@
 # Copyright 2023-2026 Tom Meltzer. See the top-level COPYRIGHT file for
 # details.
 
+import pytest
+
 from mdb.utils import (
     collapse_ranges,
     parse_ranks,
@@ -51,7 +53,7 @@ def test_collapse_ranges() -> None:
     assert collapse_ranges([1, 2, 5, 6, 7, 10]) == "1-2,5-7,10"
 
 
-def test_pretty_print_response(capsys) -> None:
+def test_pretty_print_response(capsys: pytest.CaptureFixture[str]) -> None:
     response = {
         0: "command ran\r\nline 1\r\nline 2\r\n",
         1: "command ran\r\nline 3\r\n",
@@ -67,7 +69,7 @@ def test_pretty_print_response(capsys) -> None:
     assert "command ran" not in captured.out
 
 
-def test_reduce_response(capsys) -> None:
+def test_reduce_response(capsys: pytest.CaptureFixture[str]) -> None:
     response = {
         0: "header\r\ncommon line\r\nunique to 0\r\n",
         1: "header\r\ncommon line\r\nunique to 1\r\n",
@@ -85,7 +87,7 @@ def test_reduce_response(capsys) -> None:
     assert "header" not in captured.out
 
 
-def test_reduce_response_single_rank(capsys) -> None:
+def test_reduce_response_single_rank(capsys: pytest.CaptureFixture[str]) -> None:
     response = {
         3: "header\r\nonly line\r\n",
     }
