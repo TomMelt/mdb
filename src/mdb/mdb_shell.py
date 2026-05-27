@@ -287,7 +287,9 @@ class mdbShell(cmd.Cmd):
             if mode in ("separate", "combined"):
                 self.output_mode = mode
             else:
-                print(f"Error: unknown output mode '{mode}'. Use 'separate' or 'combined'.")
+                print(
+                    f"Error: unknown output mode '{mode}'. Use 'separate' or 'combined'."
+                )
         else:
             print(f"Error: unknown option '{parts[0]}'. Use 'output'.")
 

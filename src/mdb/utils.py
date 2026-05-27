@@ -120,9 +120,7 @@ def extract_float(line: str, backend: "DebugBackend") -> float:
 
 
 def prepend_ranks(rank: int, result: str) -> str:
-    return "".join(
-        [f"{rank}: " + line + "\r\n" for line in result.split("\r\n")[1:-1]]
-    )
+    return "".join([f"{rank}: " + line + "\r\n" for line in result.split("\r\n")[1:-1]])
 
 
 def strip_bracketted_paste(text: str) -> str:
