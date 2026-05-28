@@ -25,7 +25,9 @@ for details on compiling it).
 Launching the Debug Target
 --------------------------
 
-First, launch the program with two processes::
+First, launch the program with two processes:
+
+.. code-block:: console
 
     $ mdb launch -n 2 -t ./simple-mpi.exe
 
@@ -38,7 +40,9 @@ In separate mode, each rank's output is printed independently. The output from e
 prefixed with its rank ID (e.g., ``0:`` or ``1:``) and blocks for different ranks are separated by
 a line of asterisks (``****``).
 
-Create a script file ``script-separate.mdb``::
+Create a script file ``script-separate.mdb``:
+
+.. code-block:: console
 
     set output separate
     broadcast start
@@ -50,13 +54,16 @@ Create a script file ``script-separate.mdb``::
     quit
     quit
 
-Run it with::
+Run it with:
+
+.. code-block:: console
 
     $ mdb attach -x script-separate.mdb > separate.out
 
 Here is a shortened excerpt of the output from the ``info proc`` and ``list`` commands:
 
-**``info proc`` in separate mode:**
+``info proc`` in separate mode:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: console
 
@@ -73,7 +80,8 @@ Here is a shortened excerpt of the output from the ``info proc`` and ``list`` co
 Each rank's output appears in its own block, prefixed with just the rank number, separated by
 ``****`` dividers.
 
-**``list`` in separate mode:**
+``list`` in separate mode:
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: console
 
@@ -108,7 +116,9 @@ In combined mode, lines that are identical across all ranks are merged and prefi
 rank range (e.g., ``0-1:``). Lines that differ between ranks are still shown per-rank with a single
 rank prefix (e.g., ``  0:``). No ``****`` dividers are used.
 
-Create a script file ``script-combined.mdb``::
+Create a script file ``script-combined.mdb``:
+
+.. code-block:: console
 
     set output combined
     broadcast start
@@ -120,11 +130,14 @@ Create a script file ``script-combined.mdb``::
     quit
     quit
 
-Run it with::
+Run it with:
+
+.. code-block:: console
 
     $ mdb attach -x script-combined.mdb > combined.out
 
-**``info proc`` in combined mode:**
+``info proc`` in combined mode:
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: console
 
@@ -138,7 +151,8 @@ Notice how the three identical lines (``cmdline``, ``cwd``, ``exe``) are merged 
 ``0-1:`` prefix. The ``process`` line differs between ranks (different PIDs) so it is shown
 individually for each rank.
 
-**``list`` in combined mode:**
+``list`` in combined mode:
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: console
 
