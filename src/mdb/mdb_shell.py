@@ -382,6 +382,33 @@ class mdbShell(cmd.Cmd):
 
         return
 
+    def complete(self, text: str, state: int) -> str | None:
+        if not self.broadcast_mode or not self.backend.name.endswith("gdb"):
+            return super().complete(text, state)
+
+        if state == 0:
+            self.completion_matches = []
+            line = readline.get_line_buffer()[: readline.get_endidx()].lstrip()
+            if not self.select or not line.isprintable() or line.endswith("\\"):
+                return None
+
+            # Query one selected rank. GDB returns full lines, while Readline
+            # replaces only the word at the cursor.
+            rank = self.select[0]
+            response = asyncio.get_event_loop().run_until_complete(
+                self.client.run_command(f"complete {line}", [rank])
+            )
+            start = len(line) - len(text)
+            self.completion_matches = [
+                match[start:]
+                for match in response.data["results"][rank].splitlines()[1:]
+                if match.startswith(line)
+            ]
+
+        if state < len(self.completion_matches):
+            return self.completion_matches[state]
+        return None
+
     def precmd(self, line: str) -> str:
         """Override Cmd.precmd() to only run the command if debug processes are open."""
 
