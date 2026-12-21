@@ -33,6 +33,45 @@ Server_opts = TypedDict(
 )
 
 
+def _generate_certificate(mdb_home: str, hostname: str) -> None:
+    logger = logging.getLogger(__name__)
+    MDB_HOME = expanduser(mdb_home)
+    MDB_CERT_PATH = join(MDB_HOME, "cert.pem")
+    MDB_KEY_PATH = join(MDB_HOME, "key.rsa")
+
+    if not exists(MDB_HOME):
+        mkdir(MDB_HOME)
+
+    # certificate hostname cannot be an IP address so it must be resolved to a hostname
+    cert_host = gethostbyaddr(hostname)[0]
+    subj = f"/C=XX/ST=mdb/L=mdb/O=mdb/OU=mdb/CN={cert_host}"
+    opts = "req -x509 -newkey rsa:4096 -sha256 -days 365"
+
+    # Use MDB_OPENSSL environment variable if set, otherwise default to 'openssl'
+    openssl_cmd = os.environ.get("MDB_OPENSSL", "openssl")
+    cmd = f'{openssl_cmd} {opts} -keyout {MDB_KEY_PATH} -out {MDB_CERT_PATH} -nodes -subj "{subj}"'
+    proc = run(shlex.split(cmd), capture_output=True)
+    logger.debug("generating ssl certificate and key")
+    logger.debug(cmd)
+    logger.debug(proc.stderr.decode())
+
+    # Check if certificate generation was successful
+    if proc.returncode != 0:
+        raise RuntimeError(
+            "Failed to generate SSL certificate.\n"
+            "You can try setting a custom OpenSSL path: export MDB_OPENSSL=/path/to/openssl"
+        )
+
+    # Verify that the certificate files were created
+    if not exists(MDB_CERT_PATH) or not exists(MDB_KEY_PATH):
+        raise FileNotFoundError(
+            "SSL certificate files were not created. "
+            f"Expected files: {MDB_CERT_PATH} and {MDB_KEY_PATH}\n"
+            "Please check that OpenSSL is working correctly. "
+            "You can try: export MDB_OPENSSL=/path/to/openssl"
+        )
+
+
 @click.command()
 @click.option(
     "-n",
@@ -155,46 +194,14 @@ def launch(
     logging.basicConfig(encoding="utf-8", level=numeric_level)
     logger = logging.getLogger(__name__)
 
-    MDB_HOME = expanduser(mdb_home)
-    MDB_CERT_PATH = join(MDB_HOME, "cert.pem")
-    MDB_KEY_PATH = join(MDB_HOME, "key.rsa")
-
-    if not exists(MDB_HOME):
-        mkdir(MDB_HOME)
-
-    # certificate hostname cannot be an IP address so it must be resolved to a hostname
     if hostname == "":
         hostname = socket.gethostbyname(socket.gethostname())
     print(f"running on host: {hostname}")
     print("to connect to the debugger run:")
     print(f"mdb attach -h {hostname} -p {port}\n")
-    cert_host = gethostbyaddr(hostname)[0]
-    subj = f"/C=XX/ST=mdb/L=mdb/O=mdb/OU=mdb/CN={cert_host}"
-    opts = "req -x509 -newkey rsa:4096 -sha256 -days 365"
 
-    # Use MDB_OPENSSL environment variable if set, otherwise default to 'openssl'
-    openssl_cmd = os.environ.get("MDB_OPENSSL", "openssl")
-    cmd = f'{openssl_cmd} {opts} -keyout {MDB_KEY_PATH} -out {MDB_CERT_PATH} -nodes -subj "{subj}"'
-    proc = run(shlex.split(cmd), capture_output=True)
-    logger.debug("generating ssl certificate and key")
-    logger.debug(cmd)
-    logger.debug(proc.stderr.decode())
-
-    # Check if certificate generation was successful
-    if proc.returncode != 0:
-        raise RuntimeError(
-            "Failed to generate SSL certificate.\n"
-            "You can try setting a custom OpenSSL path: export MDB_OPENSSL=/path/to/openssl"
-        )
-
-    # Verify that the certificate files were created
-    if not exists(MDB_CERT_PATH) or not exists(MDB_KEY_PATH):
-        raise FileNotFoundError(
-            "SSL certificate files were not created. "
-            f"Expected files: {MDB_CERT_PATH} and {MDB_KEY_PATH}\n"
-            "Please check that OpenSSL is working correctly. "
-            "You can try: export MDB_OPENSSL=/path/to/openssl"
-        )
+    if not os.environ.get("MDB_DISABLE_TLS"):
+        _generate_certificate(mdb_home, hostname)
 
     args = list(args)
 
