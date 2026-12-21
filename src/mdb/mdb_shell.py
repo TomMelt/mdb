@@ -382,28 +382,48 @@ class mdbShell(cmd.Cmd):
 
         return
 
+    def complete_command(
+        self, text: str, line: str, begidx: int, endidx: int
+    ) -> list[str]:
+        command = line[:endidx].removeprefix("command").lstrip()
+        return self._complete_debugger(text, command)
+
+    def _complete_debugger(self, text: str, command: str) -> list[str]:
+        if not self.backend.name.endswith("gdb"):
+            return []
+        if not command.isprintable() or command.endswith("\\"):
+            return []
+
+        select = self.select
+        first, space, rest = command.partition(" ")
+        if space and re.fullmatch(r"[0-9,-]+", first):
+            try:
+                select = parse_ranks(first)
+            except ValueError:
+                return []
+            command = rest.lstrip()
+
+        # GDB returns full lines. Readline replaces only the word at the cursor.
+        rank = next((r for r in select if r in self.exchange_select), None)
+        if rank is None:
+            return []
+        response = asyncio.get_event_loop().run_until_complete(
+            self.client.run_command(f"complete {command}", [rank])
+        )
+        start = len(command) - len(text)
+        return [
+            match[start:]
+            for match in response.data["results"][rank].splitlines()[1:]
+            if match.startswith(command)
+        ]
+
     def complete(self, text: str, state: int) -> str | None:
         if not self.broadcast_mode or not self.backend.name.endswith("gdb"):
             return super().complete(text, state)
 
         if state == 0:
-            self.completion_matches = []
             line = readline.get_line_buffer()[: readline.get_endidx()].lstrip()
-            if not self.select or not line.isprintable() or line.endswith("\\"):
-                return None
-
-            # Query one selected rank. GDB returns full lines, while Readline
-            # replaces only the word at the cursor.
-            rank = self.select[0]
-            response = asyncio.get_event_loop().run_until_complete(
-                self.client.run_command(f"complete {line}", [rank])
-            )
-            start = len(line) - len(text)
-            self.completion_matches = [
-                match[start:]
-                for match in response.data["results"][rank].splitlines()[1:]
-                if match.startswith(line)
-            ]
+            self.completion_matches = self._complete_debugger(text, line)
 
         if state < len(self.completion_matches):
             return self.completion_matches[state]
