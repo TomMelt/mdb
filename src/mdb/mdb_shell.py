@@ -389,8 +389,6 @@ class mdbShell(cmd.Cmd):
         return self._complete_debugger(text, command)
 
     def _complete_debugger(self, text: str, command: str) -> list[str]:
-        if not self.backend.name.endswith("gdb"):
-            return []
         if not command.isprintable() or command.endswith("\\"):
             return []
 
@@ -403,12 +401,12 @@ class mdbShell(cmd.Cmd):
                 return []
             command = rest.lstrip()
 
-        # GDB returns full lines. Readline replaces only the word at the cursor.
+        # Backends return full lines. Readline replaces only the word at the cursor.
         rank = next((r for r in select if r in self.exchange_select), None)
         if rank is None:
             return []
         response = asyncio.get_event_loop().run_until_complete(
-            self.client.run_command(f"complete {command}", [rank])
+            self.client.run_command(self.backend.completion_command(command), [rank])
         )
         start = len(command) - len(text)
         return [
@@ -418,7 +416,7 @@ class mdbShell(cmd.Cmd):
         ]
 
     def complete(self, text: str, state: int) -> str | None:
-        if not self.broadcast_mode or not self.backend.name.endswith("gdb"):
+        if not self.broadcast_mode:
             return super().complete(text, state)
 
         if state == 0:

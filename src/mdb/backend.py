@@ -45,6 +45,10 @@ class DebugBackend(ABC):
     def float_regex(self) -> str:
         pass
 
+    def completion_command(self, command: str) -> str:
+        """Request matching command lines, one per line."""
+        return f"complete {command}"
+
     @abstractmethod
     def runtime_options(self, opts: dict[str, str]) -> list[str]:
         pass
