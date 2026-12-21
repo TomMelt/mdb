@@ -7,6 +7,7 @@ import os
 import shlex
 import signal
 import socket
+import ssl
 from asyncio import Task
 from os import mkdir
 from os.path import exists, expanduser, join
@@ -33,7 +34,25 @@ Server_opts = TypedDict(
 )
 
 
-def _generate_certificate(mdb_home: str, hostname: str) -> None:
+def _can_reuse_certificate(
+    openssl: list[str], cert: str, key: str, hostname: str
+) -> bool:
+    try:
+        # Check the key matches without prompting for a passphrase.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key, password=b"")
+    except OSError:
+        return False
+
+    # Both sides of mdb's TLS connection use the same self-signed certificate.
+    verify = [*openssl, "verify", "-trusted", cert, "-verify_hostname", hostname]
+    return all(
+        run([*verify, "-purpose", purpose, cert], capture_output=True).returncode == 0
+        for purpose in ("sslserver", "sslclient")
+    )
+
+
+def _ensure_certificate(mdb_home: str, hostname: str) -> None:
     logger = logging.getLogger(__name__)
     MDB_HOME = expanduser(mdb_home)
     MDB_CERT_PATH = join(MDB_HOME, "cert.pem")
@@ -44,13 +63,17 @@ def _generate_certificate(mdb_home: str, hostname: str) -> None:
 
     # certificate hostname cannot be an IP address so it must be resolved to a hostname
     cert_host = gethostbyaddr(hostname)[0]
-    subj = f"/C=XX/ST=mdb/L=mdb/O=mdb/OU=mdb/CN={cert_host}"
-    opts = "req -x509 -newkey rsa:4096 -sha256 -days 365"
+    openssl = shlex.split(os.environ.get("MDB_OPENSSL", "openssl"))
+    if _can_reuse_certificate(openssl, MDB_CERT_PATH, MDB_KEY_PATH, cert_host):
+        logger.debug("Reusing TLS certificate for %s", cert_host)
+        return
 
-    # Use MDB_OPENSSL environment variable if set, otherwise default to 'openssl'
-    openssl_cmd = os.environ.get("MDB_OPENSSL", "openssl")
-    cmd = f'{openssl_cmd} {opts} -keyout {MDB_KEY_PATH} -out {MDB_CERT_PATH} -nodes -subj "{subj}"'
-    proc = run(shlex.split(cmd), capture_output=True)
+    subj = f"/C=XX/ST=mdb/L=mdb/O=mdb/OU=mdb/CN={cert_host}"
+    cmd = [*openssl, "req", "-x509", "-newkey", "rsa:4096", "-sha256", "-days", "365"]
+    cmd.extend(
+        ["-keyout", MDB_KEY_PATH, "-out", MDB_CERT_PATH, "-nodes", "-subj", subj]
+    )
+    proc = run(cmd, capture_output=True)
     logger.debug("generating ssl certificate and key")
     logger.debug(cmd)
     logger.debug(proc.stderr.decode())
@@ -201,7 +224,7 @@ def launch(
     print(f"mdb attach -h {hostname} -p {port}\n")
 
     if not os.environ.get("MDB_DISABLE_TLS"):
-        _generate_certificate(mdb_home, hostname)
+        _ensure_certificate(mdb_home, hostname)
 
     args = list(args)
 
