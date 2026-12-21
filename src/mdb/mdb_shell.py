@@ -415,15 +415,16 @@ class mdbShell(cmd.Cmd):
             if match.startswith(command)
         ]
 
-    def complete(self, text: str, state: int) -> str | None:
+    # mypy 1.9's Cmd stub says list[str], but Readline gets one match per call.
+    def complete(self, text: str, state: int) -> str | None:  # type: ignore[override]
         if not self.broadcast_mode:
-            return super().complete(text, state)
+            return super().complete(text, state)  # type: ignore[return-value]
 
         if state == 0:
             line = readline.get_line_buffer()[: readline.get_endidx()].lstrip()
             self.completion_matches = self._complete_debugger(text, line)
 
-        if state < len(self.completion_matches):
+        if self.completion_matches and state < len(self.completion_matches):
             return self.completion_matches[state]
         return None
 
