@@ -245,6 +245,17 @@ class WrapperLauncher:
             result.stderr,
         )
         mpi_version = result.stdout.decode("utf8")
+        # Open MPI 5 can exit successfully without a version banner when
+        # PRRTE's help file is missing. Only consult ompi_info for this
+        # Open MPI diagnostic, since other launchers may share the PATH.
+        if not mpi_version.strip() and b"help-schizo-ompi.txt" in result.stderr:
+            try:
+                info = subprocess.run(["ompi_info", "--version"], capture_output=True)
+            except FileNotFoundError:
+                logging.debug("ompi_info unavailable")
+            else:
+                if info.returncode == 0:
+                    mpi_version = info.stdout.decode("utf8")
 
         for mode, search_key in supported_modes.items():
             if search_key in mpi_version.lower():

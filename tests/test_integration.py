@@ -18,17 +18,6 @@ import mdb.mdb_attach
 from mdb.utils import strip_bracketted_paste, strip_control_characters
 
 
-@pytest.fixture(scope="module", autouse=True)
-def show_mpi_versions() -> None:
-    if os.environ.get("GITHUB_ACTIONS"):
-        for command in ("which mpirun", "mpirun --version", "ompi_info --version"):
-            print(command, flush=True)
-            try:
-                run(shlex.split(command))
-            except FileNotFoundError as exc:
-                print(exc)
-
-
 @pytest.fixture(autouse=True)
 def slow_down_tests() -> Generator[None, None, None]:
     yield
