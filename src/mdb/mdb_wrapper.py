@@ -237,9 +237,14 @@ class WrapperLauncher:
             MPI_Mode.MPICH: "hydra",
         }
 
-        mpi_version = subprocess.run(
-            ["mpirun", "--version"], capture_output=True
-        ).stdout.decode("utf8")
+        result = subprocess.run(["mpirun", "--version"], capture_output=True)
+        logging.debug(
+            "mpirun --version returned %d, stdout=%r, stderr=%r",
+            result.returncode,
+            result.stdout,
+            result.stderr,
+        )
+        mpi_version = result.stdout.decode("utf8")
 
         for mode, search_key in supported_modes.items():
             if search_key in mpi_version.lower():
