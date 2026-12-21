@@ -52,7 +52,15 @@ def strip_runtime_specific_output(text: str) -> str:
     return text
 
 
+def normalize_lldb_offsets(text: str) -> str:
+    # Instruction offsets vary by build. Keep the function and source location.
+    return re.sub(r"(`main) \+ \d+ at ", r"\1 at ", text)
+
+
 def standardize_output(text: str) -> list[str]:
+    # LLDB redraws symbol-loading progress on the same line as the next message.
+    text = re.sub(r"^(\d+: )\[\d+/\d+\].*\x1b\[2K", r"\1", text, flags=re.MULTILINE)
+    text = normalize_lldb_offsets(text)
     # remove process and thread ids and other system specific output
     text = strip_runtime_specific_output(text)
 
@@ -65,6 +73,8 @@ def standardize_output(text: str) -> list[str]:
             return None
         # remove gdb .gnu_debugaltlink warnings
         if re.search(r"warning: could not find ..gnu_debugaltlink.", line):
+            return None
+        if re.search(r"warning: .*\.so\b.* unsupported DW_FORM values:", line):
             return None
         return line
 
@@ -109,7 +119,7 @@ def run_test_for_backend(
             outfile.write("\n".join(result_txt))
 
         with open(f"tests/output/answer-{name}.stdout", "r") as infile:
-            answer_text = infile.read()
+            answer_text = normalize_lldb_offsets(infile.read())
             answer_text = answer_text.split("\n")
 
         assert len(result_txt) == len(answer_text)
@@ -168,7 +178,11 @@ quit
 """
 
 
-def test_mdb_lldb(capfd: pytest.CaptureFixture[str]) -> None:
+def test_mdb_lldb(
+    capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Avoid network delays while LLDB loads debug symbols.
+    monkeypatch.setenv("DEBUGINFOD_URLS", "")
     launch_command = "mdb launch -b lldb -t examples/simple-mpi-cpp.exe -n 2 -h 127.0.0.1 --log-level=DEBUG -p 62000"
     run_test_for_backend(capfd, launch_command, "lldb", script_lldb)
 
