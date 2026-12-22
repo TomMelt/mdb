@@ -6,7 +6,7 @@ on:
 
   pull_request:
     paths:
-      - '.github/workflows/test_suite.yml'
+      - '.github/workflows/tests.yml'
       - '**/*.py'
       - 'pyproject.toml'
 
@@ -24,7 +24,9 @@ permissions: {}
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
+    env:
+      MPI_VERSION: '5.0.11'
     steps:
       # Checkout your repository under $GITHUB_WORKSPACE so your job can access it
       - name: Checkout code
@@ -46,7 +48,35 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt update
-          sudo apt install -y gdb libopenmpi-dev libssl-dev lldb
+          sudo apt install -y gdb gfortran libevent-dev libhwloc-dev libssl-dev lldb
+          echo "MPI_PREFIX=$RUNNER_TEMP/openmpi" >> "$GITHUB_ENV"
+          echo "MPI_IMAGE=$ImageOS" >> "$GITHUB_ENV"
+      - name: Restore Open MPI
+        id: mpi-cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ env.MPI_PREFIX }}
+          key: openmpi-${{ env.MPI_VERSION }}-${{ runner.arch }}-${{ env.MPI_IMAGE }}-v1
+      - name: Build Open MPI
+        if: steps.mpi-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="openmpi-$MPI_VERSION.tar.bz2"
+          curl -fsSL --retry 3 "https://download.open-mpi.org/release/open-mpi/v5.0/$archive" -o "$archive"
+          echo "e668a3c4acd50c41dc204c8a6dd98a611e0f26af89cf677577fa9be8a2698003  $archive" | sha256sum -c -
+          tar -xjf "$archive"
+          cd "openmpi-$MPI_VERSION"
+          ./configure --prefix="$MPI_PREFIX" --with-pmix=internal --with-prrte=internal \
+            --with-hwloc=external --with-libevent=external --enable-mpi-fortran=usempi \
+            --disable-static --disable-oshmem --without-ucx --without-libfabric \
+            --without-cuda --without-slurm CFLAGS=-O0 FCFLAGS=-O0
+          make -j"$(nproc)"
+          make -j"$(nproc)" install
+      - name: Use Open MPI
+        run: |
+          echo "$MPI_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$MPI_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+          "$MPI_PREFIX/bin/mpirun" --version | grep -F "$MPI_VERSION"
       - name: Measure install deps
         uses: green-coding-solutions/eco-ci-energy-estimation@862050e4f01f65b1436e5eca18ba4bd85562f0de # v5.0.0
         with:
